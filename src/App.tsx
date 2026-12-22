@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { getGuestHouses, mockNow } from './api'
 import BookingForm from './components/BookingForm'
@@ -9,13 +10,42 @@ import { formatNight } from './lib/format'
 
 export default function App() {
   const nights = useMemo(() => nextNights(mockNow()), [])
-  const [guestHouseId, setGuestHouseId] = useState('')
-  const [date, setDate] = useState(nights[0])
+  const [params, setParams] = useSearchParams()
   const [roomTypeId, setRoomTypeId] = useState<string | null>(null)
 
   const houses = useQuery({ queryKey: ['guestHouses'], queryFn: getGuestHouses })
-  const rooms = useRooms(guestHouseId, date)
 
+  // The URL is the source of truth for the selection. Unknown values fall back to defaults.
+  const requestedHouse = params.get('house') ?? ''
+  const guestHouseId = houses.data?.some((h) => h.id === requestedHouse) ? requestedHouse : ''
+  const requestedDate = params.get('date')
+  const date = requestedDate && nights.includes(requestedDate) ? requestedDate : nights[0]
+
+  // Make sure the address bar always carries the night, so a copied link is complete.
+  // `replace` keeps this correction out of the Back button history.
+  useEffect(() => {
+    if (requestedDate !== date) {
+      setParams(
+        (prev) => {
+          const next = new URLSearchParams(prev)
+          next.set('date', date)
+          return next
+        },
+        { replace: true },
+      )
+    }
+  }, [requestedDate, date, setParams])
+
+  // A normal (push) navigation, so the browser Back button returns to the previous selection.
+  const select = (key: 'house' | 'date', value: string) =>
+    setParams((prev) => {
+      const next = new URLSearchParams(prev)
+      if (value) next.set(key, value)
+      else next.delete(key)
+      return next
+    })
+
+  const rooms = useRooms(guestHouseId, date)
   const selectedRoom = rooms.data?.find((r) => r.id === roomTypeId)
   const bookable = selectedRoom && unavailableReason(selectedRoom) === null
 
@@ -39,10 +69,7 @@ export default function App() {
               className="w-full rounded border p-2"
               value={guestHouseId}
               disabled={houses.isPending}
-              onChange={(e) => {
-                setGuestHouseId(e.target.value)
-                setRoomTypeId(null)
-              }}
+              onChange={(e) => select('house', e.target.value)}
             >
               <option value="">{houses.isPending ? 'Loading...' : 'Choose a guest house'}</option>
               {houses.data?.map((h) => (
@@ -58,10 +85,7 @@ export default function App() {
               id="night"
               className="w-full rounded border p-2"
               value={date}
-              onChange={(e) => {
-                setDate(e.target.value)
-                setRoomTypeId(null)
-              }}
+              onChange={(e) => select('date', e.target.value)}
             >
               {nights.map((n) => (
                 <option key={n} value={n}>
