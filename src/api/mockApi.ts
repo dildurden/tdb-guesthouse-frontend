@@ -200,3 +200,6 @@ export async function cancelBooking(bookingId: string): Promise<Booking> {
   roomType.remainingRooms += booking.rooms
   return clone(booking)
 }
+
+/** Current time according to the mock API clock (so the UI and the mock agree). */
+export const mockNow = () => config.now()
