@@ -6,9 +6,10 @@ import BookingForm from '../components/BookingForm'
 import RoomList, { unavailableReason } from '../components/RoomList'
 import { useRooms } from '../hooks/useRooms'
 import { nextNights } from '../lib/dates'
-import { formatNight } from '../lib/format'
+import { useI18n } from '../i18n/context'
 
 export default function BookRooms() {
+  const { t, formatNight, describeError, localizeHouse } = useI18n()
   const nights = useMemo(() => nextNights(mockNow()), [])
   const [params, setParams] = useSearchParams()
   const [roomTypeId, setRoomTypeId] = useState<string | null>(null)
@@ -53,15 +54,17 @@ export default function BookRooms() {
     <div className="space-y-6">
       {houses.isError ? (
         <div role="alert">
-          <p>Could not load guest houses. {houses.error.message}</p>
+          <p>
+            {t.couldNotLoadHouses} {describeError(houses.error)}
+          </p>
           <button type="button" className="underline" onClick={() => houses.refetch()}>
-            Try again
+            {t.tryAgain}
           </button>
         </div>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label htmlFor="guestHouse">Guest house</label>
+            <label htmlFor="guestHouse">{t.guestHouse}</label>
             <select
               id="guestHouse"
               className="w-full rounded border p-2"
@@ -69,16 +72,16 @@ export default function BookRooms() {
               disabled={houses.isPending}
               onChange={(e) => select('house', e.target.value)}
             >
-              <option value="">{houses.isPending ? 'Loading...' : 'Choose a guest house'}</option>
+              <option value="">{houses.isPending ? t.loading : t.chooseHouse}</option>
               {houses.data?.map((h) => (
                 <option key={h.id} value={h.id}>
-                  {h.name}
+                  {localizeHouse(h.id, h.name)}
                 </option>
               ))}
             </select>
           </div>
           <div>
-            <label htmlFor="night">Night</label>
+            <label htmlFor="night">{t.night}</label>
             <select
               id="night"
               className="w-full rounded border p-2"
@@ -96,7 +99,7 @@ export default function BookRooms() {
       )}
 
       {guestHouseId === '' ? (
-        <p>Choose a guest house to see its rooms.</p>
+        <p>{t.chooseHouseToSeeRooms}</p>
       ) : (
         <RoomList rooms={rooms} selectedId={roomTypeId} onSelect={setRoomTypeId} />
       )}

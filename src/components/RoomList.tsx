@@ -1,7 +1,7 @@
 import type { UseQueryResult } from '@tanstack/react-query'
 import { mockNow } from '../api'
 import type { RoomType } from '../api'
-import { formatCheckIn } from '../lib/format'
+import { useI18n } from '../i18n/context'
 
 interface Props {
   rooms: UseQueryResult<RoomType[], Error>
@@ -9,30 +9,36 @@ interface Props {
   onSelect: (id: string) => void
 }
 
-export const unavailableReason = (room: RoomType): string | null => {
-  if (Date.parse(room.checkInTime) <= mockNow()) return 'Check-in time has passed'
-  if (room.remainingRooms === 0) return 'Fully booked'
+export type Unavailable = 'passed' | 'full'
+
+export const unavailableReason = (room: RoomType): Unavailable | null => {
+  if (Date.parse(room.checkInTime) <= mockNow()) return 'passed'
+  if (room.remainingRooms === 0) return 'full'
   return null
 }
 
 export default function RoomList({ rooms, selectedId, onSelect }: Props) {
-  if (rooms.isPending) return <p role="status">Loading rooms...</p>
+  const { t, formatCheckIn, describeError, localizeRoomType } = useI18n()
+
+  if (rooms.isPending) return <p role="status">{t.loadingRooms}</p>
 
   if (rooms.isError)
     return (
       <div role="alert" className="rounded border border-red-300 bg-red-50 p-3">
-        <p>Could not load rooms. {rooms.error.message}</p>
+        <p>
+          {t.couldNotLoadRooms} {describeError(rooms.error)}
+        </p>
         <button type="button" onClick={() => rooms.refetch()} className="mt-2 underline">
-          Try again
+          {t.tryAgain}
         </button>
       </div>
     )
 
-  if (rooms.data.length === 0) return <p>No room types are available for this night.</p>
+  if (rooms.data.length === 0) return <p>{t.noRoomTypes}</p>
 
   return (
     <fieldset className="space-y-2">
-      <legend className="mb-1 font-medium">Room type</legend>
+      <legend className="mb-1 font-medium">{t.roomType}</legend>
       {rooms.data.map((room) => {
         const reason = unavailableReason(room)
         return (
@@ -50,12 +56,16 @@ export default function RoomList({ rooms, selectedId, onSelect }: Props) {
               className="mt-1"
             />
             <span>
-              <span className="block font-medium">{room.name}</span>
-              <span className="block text-sm">Check-in: {formatCheckIn(room.checkInTime)}</span>
+              <span className="block font-medium">{localizeRoomType(room.name)}</span>
               <span className="block text-sm">
-                {room.remainingRooms} of {room.totalRooms} rooms remaining
+                {t.checkIn} {formatCheckIn(room.checkInTime)}
               </span>
-              {reason && <span className="block text-sm font-medium">{reason}</span>}
+              <span className="block text-sm">{t.roomsRemaining(room.remainingRooms, room.totalRooms)}</span>
+              {reason && (
+                <span className="block text-sm font-medium">
+                  {reason === 'passed' ? t.checkInPassed : t.fullyBooked}
+                </span>
+              )}
             </span>
           </label>
         )
