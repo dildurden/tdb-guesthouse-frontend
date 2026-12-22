@@ -1,1 +1,64 @@
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600;700&family=Noto+Sans+Malayalam:wght@400;600;700&display=swap');
 @import "tailwindcss";
+
+/* Palette: temple lamp brass, coconut-grove green, and the ink of a palm-leaf manuscript. */
+@theme {
+  --font-sans: "Noto Sans", "Noto Sans Malayalam", ui-sans-serif, system-ui, sans-serif;
+  --color-paper: #f7f8f5;
+  --color-ink: #17251f;
+  --color-forest: #1c5a47;
+  --color-forest-dark: #134235;
+  --color-brass: #b88a2a;
+  --color-mist: #e6efe9;
+  --color-line: #c5d1c9;
+  --color-lamp: #a3362a;
+  --color-lamp-tint: #fbeeeb;
+  --color-crimson: #8e1b22;
+  --color-gold: #e0b24a;
+}
+
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  line-height: 1.65; /* Malayalam conjuncts need more room than Latin text */
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Visible keyboard focus everywhere (WCAG 2.4.7). */
+:focus-visible {
+  outline: 3px solid var(--color-forest);
+  outline-offset: 2px;
+}
+
+
+/* Inside the red banner the focus ring turns white so it stays visible. */
+.on-dark :focus-visible {
+  outline-color: #fff;
+}
+
+/* Selects: replace the browser's arrow, which sits hard against the border, with our own. */
+.select-chevron {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%2317251f' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 8l5 5 5-5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.9rem center;
+  background-size: 1.1rem;
+  padding-right: 2.75rem;
+}
+@layer base {
+  button:not(:disabled),
+  a[href],
+  select {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
