@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { createBooking } from '../api'
+import { ApiError, createBooking } from '../api'
 import type { RoomType } from '../api'
 import { newKey } from '../lib/id'
 
@@ -35,34 +35,45 @@ export default function BookingForm({ room }: Props) {
   const [errors, setErrors] = useState<Errors>({})
   const [confirmation, setConfirmation] = useState<string | null>(null)
 
+  // True from the moment a request starts until it settles. A ref changes immediately,
+  // unlike state, so a second tap in the same tick is still blocked.
+  const inFlight = useRef(false)
+  // The idempotency key of the current booking attempt, tied to what is being booked.
+  // Retrying the same details reuses the key; changed details get a new one.
+  const attempt = useRef<{ signature: string; key: string } | null>(null)
+
   const mutation = useMutation({
     mutationFn: createBooking,
     onSuccess: (booking) => {
+      attempt.current = null // the next booking is a new attempt
       setConfirmation(
         `Booking ${booking.id} confirmed: ${booking.rooms} x ${booking.roomTypeName} at ${booking.guestHouseName}.`,
       )
       setRooms('')
-      // Refetch so the remaining-room counts are the server's truth.
       queryClient.invalidateQueries({ queryKey: ['rooms'] })
+    },
+    onSettled: () => {
+      inFlight.current = false
     },
   })
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault()
-    if (mutation.isPending) return
+    if (inFlight.current) return
     setConfirmation(null)
     const found = validate(name, phone, rooms, room.remainingRooms)
     setErrors(found)
     if (Object.keys(found).length > 0) return
-    mutation.mutate({
-      roomTypeId: room.id,
-      name: name.trim(),
-      phone,
-      rooms: Number(rooms),
-      idempotencyKey: newKey(),
-    })
+
+    const payload = { roomTypeId: room.id, name: name.trim(), phone, rooms: Number(rooms) }
+    const signature = JSON.stringify(payload)
+    if (attempt.current?.signature !== signature) attempt.current = { signature, key: newKey() }
+
+    inFlight.current = true
+    mutation.mutate({ ...payload, idempotencyKey: attempt.current.key })
   }
 
+  const isNetworkError = mutation.error instanceof ApiError && mutation.error.code === 'NETWORK'
   const inputClass = 'w-full rounded border p-2'
 
   return (
@@ -94,7 +105,16 @@ export default function BookingForm({ room }: Props) {
         {errors.rooms && <p id="rooms-error" className="text-sm text-red-600">{errors.rooms}</p>}
       </div>
 
-      {mutation.isError && <p role="alert" className="text-red-600">{mutation.error.message}</p>}
+      {mutation.isError && (
+        <div role="alert" className="text-red-600">
+          <p>{mutation.error.message}</p>
+          <p className="text-sm">
+            {isNetworkError
+              ? 'Your details are still filled in. Press Book rooms to try again. A retry will not book twice.'
+              : 'Your details are still filled in.'}
+          </p>
+        </div>
+      )}
       {confirmation && <p role="status" className="text-green-700">{confirmation}</p>}
 
       <button type="submit" disabled={mutation.isPending}
